@@ -38,3 +38,11 @@ storageClass:
     isDefault: false
     vcdStorageProfileName: ""
     fileSystem: "ext4"
+
+ciliumNetworkPolicy:
+  # -- Render a CiliumNetworkPolicy for the CSI controller. When false, a plain NetworkPolicy is rendered instead.
+  enabled: true
+  # -- Replaces the default CiliumNetworkPolicy egress rules when set.
+  egress: []
+  # -- Replaces the default CiliumNetworkPolicy ingress rules when set.
+  ingress: []

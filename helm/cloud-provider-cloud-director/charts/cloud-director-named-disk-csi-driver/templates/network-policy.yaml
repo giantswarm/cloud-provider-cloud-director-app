@@ -1,4 +1,55 @@
-# Allow csi-vcd-controllerplugin to access world (cloud-director api)
+{{- $site := urlParse (.Values.global.vcdConfig.site | default "https://localhost") }}
+{{- $sitePort := regexFind ":[0-9]+$" $site.host | trimPrefix ":" | default (ternary "80" "443" (eq $site.scheme "http")) }}
+{{- $needsDNS := not (has .Release.Namespace (list "kube-system" "giantswarm")) }}
+{{- if .Values.ciliumNetworkPolicy.enabled }}
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  namespace: {{ .Release.Namespace }}
+  name: csi-vcd-controllerplugin
+  labels:
+    {{- include "labels.common" . | nindent 4 }}
+spec:
+  endpointSelector:
+    matchLabels:
+      app: csi-vcd-controllerplugin
+  egress:
+  {{- with .Values.ciliumNetworkPolicy.egress }}
+    {{- toYaml . | nindent 4 }}
+  {{- else }}
+    # Watches PersistentVolumeClaims and VolumeAttachments.
+    - toEntities:
+        - kube-apiserver
+    # VMware Cloud Director API, to create, attach and delete named disks.
+    - toEntities:
+        - world
+      toPorts:
+        - ports:
+            - port: {{ $sitePort | quote }}
+              protocol: TCP
+    {{- if $needsDNS }}
+    - toEndpoints:
+        - matchLabels:
+            io.kubernetes.pod.namespace: kube-system
+            k8s-app: coredns
+        - matchLabels:
+            io.kubernetes.pod.namespace: kube-system
+            k8s-app: k8s-dns-node-cache
+      toPorts:
+        - ports:
+            - port: "53"
+              protocol: ANY
+            - port: "1053"
+              protocol: ANY
+    {{- end }}
+  {{- end }}
+  ingress:
+  {{- with .Values.ciliumNetworkPolicy.ingress }}
+    {{- toYaml . | nindent 4 }}
+  {{- else }}
+    - {}
+  {{- end }}
+{{- else }}
 kind: NetworkPolicy
 apiVersion: networking.k8s.io/v1
 metadata:
@@ -10,7 +61,24 @@ spec:
   podSelector:
     matchLabels:
       app: csi-vcd-controllerplugin
-  egress:
-  - {}
   policyTypes:
+  - Ingress
   - Egress
+  egress:
+  - ports:
+    {{- range list $sitePort "443" "6443" | uniq }}
+    - port: {{ . }}
+      protocol: TCP
+    {{- end }}
+  {{- if $needsDNS }}
+  - ports:
+    - port: 53
+      protocol: UDP
+    - port: 53
+      protocol: TCP
+    - port: 1053
+      protocol: UDP
+    - port: 1053
+      protocol: TCP
+  {{- end }}
+{{- end }}

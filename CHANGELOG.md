@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Replace the allow-all egress policy of the CSI controller with a CiliumNetworkPolicy limited to the kube-apiserver and the Cloud Director API, and deny its ingress.
 - Update architect to v10.12.2 (giantswarm/cloud-provider-cloud-director-app#196)
 - Update architect to v10.13.1 (giantswarm/cloud-provider-cloud-director-app#200)
 - Update architect to v10.13.5 (giantswarm/cloud-provider-cloud-director-app#205)
